@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
-_DARK_BG = "#1e1e2e"
+_DARK_BG = "#FFFFFF"
 
 METRIC_GLOSSARY = [
     {"Metric": "RMSE",        "Formula": "√mean((obs − pred)²)",
@@ -118,7 +118,7 @@ def build_radar_chart(models_metadata: list[dict]) -> go.Figure | None:
     axes_norm = [c + "_n" for c in axes_raw]
 
     top5 = df.sort_values("topsis_score", ascending=False).drop_duplicates("name").head(5)
-    colors = ["#cba6f7", "#89b4fa", "#a6e3a1", "#fab387", "#f38ba8"]
+    colors = ["#7A5AC8", "#2F5BC2", "#1E7546", "#D9822B", "#BA362E"]
 
     fig = go.Figure()
     for i, (_, row) in enumerate(top5.iterrows()):
@@ -132,15 +132,15 @@ def build_radar_chart(models_metadata: list[dict]) -> go.Figure | None:
 
     fig.update_layout(
         polar=dict(bgcolor=_DARK_BG,
-                   radialaxis=dict(visible=True, range=[0, 1], gridcolor="#313244",
-                                   tickfont={"size": 9, "color": "#6c7086"}),
-                   angularaxis=dict(gridcolor="#313244",
-                                    tickfont={"size": 10, "color": "#a6adc8"})),
-        paper_bgcolor=_DARK_BG, plot_bgcolor=_DARK_BG, font={"color": "#cdd6f4"},
-        legend={"bgcolor": "rgba(0,0,0,0)", "font": {"size": 10, "color": "#cdd6f4"}},
+                   radialaxis=dict(visible=True, range=[0, 1], gridcolor="#E2E6EE",
+                                   tickfont={"size": 9, "color": "#808693"}),
+                   angularaxis=dict(gridcolor="#E2E6EE",
+                                    tickfont={"size": 10, "color": "#565E6C"})),
+        paper_bgcolor=_DARK_BG, plot_bgcolor=_DARK_BG, font={"color": "#1A2230"},
+        legend={"bgcolor": "rgba(0,0,0,0)", "font": {"size": 10, "color": "#1A2230"}},
         title=dict(text="<b>Multi-Metric Comparison — Top 5</b>"
-                        "<br><sup style='color:#6c7086'>Axes normalised to [0,1] · larger = better</sup>",
-                   font={"size": 13, "color": "#cdd6f4"}),
+                        "<br><sup style='color:#808693'>Axes normalised to [0,1] · larger = better</sup>",
+                   font={"size": 13, "color": "#1A2230"}),
         margin=dict(l=60, r=60, t=70, b=40), height=420,
     )
     return fig

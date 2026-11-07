@@ -6,7 +6,7 @@ def build_shap_bar(shap_data: dict, top_n: int = 10) -> go.Figure:
     if not shap_data or "shap_values" not in shap_data:
         return go.Figure().update_layout(
             title="SHAP values not available (run training pipeline first)",
-            paper_bgcolor="#1e1e2e", font=dict(color="#cdd6f4"),
+            paper_bgcolor="#FFFFFF", font=dict(color="#1A2230"),
         )
 
     sv    = np.asarray(shap_data["shap_values"])
@@ -26,9 +26,9 @@ def build_shap_bar(shap_data: dict, top_n: int = 10) -> go.Figure:
     feat = [names[i] for i in idx]
 
     colors = [
-        "#f38ba8" if v > np.percentile(vals, 70) else
-        "#fab387" if v > np.percentile(vals, 40) else
-        "#a6e3a1"
+        "#BA362E" if v > np.percentile(vals, 70) else
+        "#D9822B" if v > np.percentile(vals, 40) else
+        "#1E7546"
         for v in vals
     ]
 
@@ -40,9 +40,9 @@ def build_shap_bar(shap_data: dict, top_n: int = 10) -> go.Figure:
     fig.update_layout(
         title=f"SHAP Feature Importance (Top {top_n})",
         xaxis_title="Mean |SHAP value|",
-        plot_bgcolor="#1e1e2e",
-        paper_bgcolor="#1e1e2e",
-        font=dict(color="#cdd6f4"),
+        plot_bgcolor="#FFFFFF",
+        paper_bgcolor="#FFFFFF",
+        font=dict(color="#1A2230"),
         margin=dict(l=20, r=20, t=50, b=40),
         yaxis=dict(autorange="reversed"),
     )

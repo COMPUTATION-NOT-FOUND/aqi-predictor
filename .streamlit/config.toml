@@ -1,10 +1,43 @@
+# Visual system shared with the Astera prototype: calm canvas, white cards,
+# one blue accent, Public Sans. Status colours always ship with a word.
 [theme]
-base = "dark"
-primaryColor = "#89b4fa"
-backgroundColor = "#1e1e2e"
-secondaryBackgroundColor = "#181825"
-textColor = "#cdd6f4"
-font = "sans serif"
+base = "light"
+primaryColor = "#2F5BC2"
+backgroundColor = "#F4F7FB"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1A2230"
+linkColor = "#2F5BC2"
+borderColor = "#E2E6EE"
+showWidgetBorder = true
+baseRadius = "10px"
+buttonRadius = "10px"
+font = "'Public Sans':https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap"
+headingFont = "'Public Sans':https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap"
+headingFontWeights = [700, 600, 600, 600, 600, 600]
+headingFontSizes = ["28px", "22px", "18px", "16px", "14px", "14px"]
+baseFontSize = 15
+codeFontSize = "13px"
+dataframeHeaderBackgroundColor = "#F4F7FB"
+redColor = "#BA362E"
+redBackgroundColor = "#FFEAE7"
+greenColor = "#1E7546"
+greenBackgroundColor = "#E1F7E7"
+orangeColor = "#925B0C"
+orangeBackgroundColor = "#FEF0D8"
+blueColor = "#2F5BC2"
+blueBackgroundColor = "#E8F0FF"
+chartCategoricalColors = ["#2F5BC2", "#D9822B", "#1E7546", "#8B8F99", "#7A5AC8", "#BA362E"]
+
+[theme.sidebar]
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F7FB"
+borderColor = "#E2E6EE"
+
+[client]
+toolbarMode = "viewer"
+
+[browser]
+gatherUsageStats = false
 
 [server]
 headless = true

@@ -27,7 +27,6 @@ from src.dashboard.inference import (
     load_shap_data,
 )
 from src.dashboard.components.alerts import alert_for
-from src.dashboard.components.gauge import build_gauge
 from src.dashboard.components.forecast_chart import (
     build_ground_truth_chart,
     build_trackrecord_chart,
@@ -39,8 +38,10 @@ from src.dashboard.components.leaderboard import (
 )
 from src.dashboard.components.shap_plot import build_shap_bar
 from src.dashboard.components.ablation_tab import build_ablation_charts
+from src.dashboard import style
 
 st.set_page_config(page_title="AQI Predictor", page_icon=":material/air:", layout="wide")
+style.apply()
 
 _PLOTLY = {"width": "stretch", "config": {"displayModeBar": False}}
 
@@ -60,11 +61,11 @@ def _style_rows(row: pd.Series) -> list:
     for col in row.index:
         css = ""
         if is_champ:
-            css = "background-color:#2a2000;color:#f5c842;font-weight:bold"
+            css = "background-color:#FEF0D8;color:#925B0C;font-weight:bold"
         if col == "Skill":
             try:
                 if float(row[col]) < 0:
-                    css = (css + ";" if css else "") + "color:#f38ba8"
+                    css = (css + ";" if css else "") + "color:#BA362E"
             except (TypeError, ValueError):
                 pass
         styles.append(css)
@@ -111,21 +112,17 @@ def c_ablation_fig():
 # ─── Sidebar ───────────────────────────────────────────────────────────────────
 
 with st.sidebar:
-    st.title(":material/air: AQI Predictor")
-    st.caption(f"City: **{DEFAULT_CITY.title()}** · forecasts refresh hourly")
+    style.sidebar(DEFAULT_CITY)
     if st.button("Refresh data", icon=":material/refresh:", width="stretch"):
         st.cache_data.clear()
         st.rerun()
-    st.markdown("---")
-    st.caption("EPA AQI zones")
-    for lo, hi, label, color in AQI_ZONES:
-        st.markdown(
-            f"<span style='background:{color};color:#000;padding:1px 6px;"
-            f"border-radius:4px;font-size:0.72rem'>{label}: {lo}–{hi}</span>",
-            unsafe_allow_html=True,
-        )
+    style.zone_legend()
 
 city = DEFAULT_CITY
+_pred = c_prediction(city)
+style.header(city, _pred.get("current_aqi") or 0, _pred.get("aqi_24h") or 0, _pred.get("aqi_48h") or 0,
+             _pred.get("aqi_72h") or 0,
+             None if _pred.get("error") else _pred.get("age_minutes"), bool(_pred.get("stale")))
 
 tab_forecast, tab_board, tab_ablation, tab_shap = st.tabs([
     ":material/insights: Live Forecast",
@@ -158,11 +155,12 @@ with tab_forecast:
         st.error(f"**HAZARDOUS AIR QUALITY — {alert['label']} (AQI {alert['aqi']:.0f})**  \n{alert['message']}",
                  icon=":material/warning:")
 
-    g1, g2, g3, g4 = st.columns(4)
-    for col, val, label in [(g1, current, "Current AQI"), (g2, a24, "24h Forecast"),
-                            (g3, a48, "48h Forecast"), (g4, a72, "72h Forecast")]:
-        with col:
-            st.plotly_chart(build_gauge(val, label), **_PLOTLY)
+    style.forecast_cards([
+        ("Now", current, "Latest observation"),
+        ("Tomorrow (24 h)", a24, f"90% range {lo24:.0f}–{hi24:.0f}"),
+        ("In 2 days (48 h)", a48, "Point forecast"),
+        ("In 3 days (72 h)", a72, "Point forecast"),
+    ])
 
     with st.expander("How to read these charts", icon=":material/info:"):
         st.markdown(
@@ -172,16 +170,12 @@ with tab_forecast:
             "- **Live Forecast** — the next 72h, with a 90% conformal band on the 24h horizon."
         )
 
-    st.subheader("Observed AQI — last 7 days")
     st.plotly_chart(build_ground_truth_chart(history), **_PLOTLY)
 
-    st.subheader("Forecast track record — predicted vs observed")
     st.plotly_chart(build_trackrecord_chart(track), **_PLOTLY)
 
-    st.subheader("Champion hindcast — model predictions across history")
     st.plotly_chart(build_hindcast_chart(history, c_oof(city)), **_PLOTLY)
 
-    st.subheader("Live forecast — next 72 hours")
     st.plotly_chart(
         build_live_forecast_chart(current, a24, a48, a72, lo24, hi24, history), **_PLOTLY
     )
@@ -253,11 +247,10 @@ def c_storage():
         return None
 
 
-st.divider()
 _s = c_storage()
 _storage = (f"Database: {_s['storage_mb'] + _s['index_mb']:.1f} MB of the 512 MB free tier "
             f"({_s['objects']:,} documents)." if _s else "Database size unavailable.")
-st.caption(
+style.footer(
     f"{_storage} Code written with AI assistance and reviewed by the author. "
     "Forecasts are experimental; for health decisions use official sources."
 )

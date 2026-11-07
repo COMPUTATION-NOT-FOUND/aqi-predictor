@@ -40,10 +40,10 @@ _AQI_ZONES = [
     (301, 500, "Hazardous",               "rgba(126,0,35,0.07)"),
 ]
 
-_DARK_BG   = "#1e1e2e"
-_FONT      = {"color": "#cdd6f4"}
-_GRID      = {"gridcolor": "#313244", "zerolinecolor": "#313244"}
-_LEGEND    = {"bgcolor": "rgba(0,0,0,0)", "font": {"size": 11, "color": "#cdd6f4"}}
+_DARK_BG   = "#FFFFFF"
+_FONT      = {"color": "#1A2230"}
+_GRID      = {"gridcolor": "#E2E6EE", "zerolinecolor": "#E2E6EE"}
+_LEGEND    = {"bgcolor": "rgba(0,0,0,0)", "font": {"size": 11, "color": "#1A2230"}}
 
 
 def _add_aqi_zone_bands(fig: go.Figure):
@@ -52,14 +52,14 @@ def _add_aqi_zone_bands(fig: go.Figure):
         fig.add_hrect(y0=lo, y1=hi, fillcolor=color, line_width=0,
                       annotation_text=label if lo <= 100 else "",
                       annotation_position="right",
-                      annotation_font={"size": 9, "color": "#6c7086"})
+                      annotation_font={"size": 9, "color": "#808693"})
 
 
 def _base_layout(title: str, subtitle: str) -> dict:
     return dict(
         title=dict(
-            text=f"<b>{title}</b><br><sup style='color:#6c7086'>{subtitle}</sup>",
-            font={"size": 14, "color": "#cdd6f4"},
+            text=f"<b>{title}</b><br><sup style='color:#808693'>{subtitle}</sup>",
+            font={"size": 14, "color": "#1A2230"},
         ),
         xaxis=dict(title="Time (UTC)", **_GRID),
         yaxis=dict(title="AQI", range=[0, 500], **_GRID),
@@ -92,19 +92,19 @@ def build_ground_truth_chart(history_df: pd.DataFrame | None) -> go.Figure:
         fig.add_trace(go.Scatter(
             x=ts, y=aqi, mode="lines",
             name="Observed AQI",
-            line=dict(color="#89b4fa", width=2),
+            line=dict(color="#2F5BC2", width=2),
             hovertemplate="%{y:.0f} AQI<extra>Observed</extra>",
         ))
         # Mark today
         now = datetime.now(timezone.utc)
         fig.add_vline(x=now.timestamp() * 1000, line_dash="dot",
-                      line_color="#6c7086",
+                      line_color="#808693",
                       annotation_text="Now", annotation_position="top right",
-                      annotation_font_color="#6c7086")
+                      annotation_font_color="#808693")
     else:
         fig.add_annotation(text="No historical data available",
                            xref="paper", yref="paper", x=0.5, y=0.5,
-                           showarrow=False, font={"color": "#6c7086", "size": 14})
+                           showarrow=False, font={"color": "#808693", "size": 14})
 
     fig.update_layout(**_base_layout(
         "Observed AQI — Last 7 Days",
@@ -156,7 +156,7 @@ def build_hindcast_chart(
             fig.add_trace(go.Scatter(
                 x=ts_oof, y=obs, mode="lines",
                 name="Observed (ground truth)",
-                line=dict(color="#89b4fa", width=2),
+                line=dict(color="#2F5BC2", width=2),
                 hovertemplate="%{y:.0f}<extra>Observed</extra>",
             ))
 
@@ -164,8 +164,8 @@ def build_hindcast_chart(
             fig.add_trace(go.Scatter(
                 x=ts_oof, y=pred, mode="lines+markers",
                 name="OOF Predictions (model)",
-                line=dict(color="#f38ba8", width=2, dash="dot"),
-                marker=dict(size=4, color="#f38ba8"),
+                line=dict(color="#BA362E", width=2, dash="dot"),
+                marker=dict(size=4, color="#BA362E"),
                 hovertemplate="%{y:.0f}<extra>OOF Predicted</extra>",
             ))
 
@@ -189,7 +189,7 @@ def build_hindcast_chart(
         fig.add_annotation(
             text="Run the training pipeline first to populate OOF predictions",
             xref="paper", yref="paper", x=0.5, y=0.5,
-            showarrow=False, font={"color": "#6c7086", "size": 13},
+            showarrow=False, font={"color": "#808693", "size": 13},
         )
 
     fig.update_layout(**_base_layout(
@@ -235,12 +235,12 @@ def build_trackrecord_chart(track: dict | None) -> go.Figure:
             x=pd.to_datetime(observed["timestamp"], utc=True, errors="coerce"),
             y=pd.to_numeric(observed["aqi"], errors="coerce"),
             mode="lines", name="Observed (ground truth)",
-            line=dict(color="#89b4fa", width=2),
+            line=dict(color="#2F5BC2", width=2),
             hovertemplate="%{y:.0f}<extra>Observed</extra>",
         ))
 
     if has_data:
-        _H_COLOR = {24: "#a6e3a1", 48: "#fab387", 72: "#f38ba8"}
+        _H_COLOR = {24: "#1E7546", 48: "#D9822B", 72: "#BA362E"}
         for h in (24, 48, 72):
             sub = pairs[pairs["horizon"] == h]
             if sub.empty:
@@ -250,7 +250,7 @@ def build_trackrecord_chart(track: dict | None) -> go.Figure:
                 y=pd.to_numeric(sub["predicted"], errors="coerce"),
                 mode="markers", name=f"Predicted {h}h ago",
                 marker=dict(size=6, color=_H_COLOR[h], symbol="circle",
-                            line=dict(color="#1e1e2e", width=1)),
+                            line=dict(color="#FFFFFF", width=1)),
                 hovertemplate=f"%{{y:.0f}}<extra>Forecast {h}h-ahead</extra>",
             ))
 
@@ -270,7 +270,7 @@ def build_trackrecord_chart(track: dict | None) -> go.Figure:
             text="No forecast track record yet — predictions accumulate as the "
                  "pipeline runs.<br>Each forecast is scored once its target time arrives.",
             xref="paper", yref="paper", x=0.5, y=0.5,
-            showarrow=False, align="center", font={"color": "#6c7086", "size": 13},
+            showarrow=False, align="center", font={"color": "#808693", "size": 13},
         )
 
     fig.update_layout(**_base_layout(
@@ -283,9 +283,9 @@ def build_trackrecord_chart(track: dict | None) -> go.Figure:
 
 def _add_metric_annotation(fig: go.Figure, val_rmse: float, val_ioa: float, val_skill: float):
     """Render RMSE / IoA / Skill Score as a metric badge box on the figure."""
-    ioa_color   = "#a6e3a1" if val_ioa   >= 0.3  else ("#f9e2af" if val_ioa   >= 0.2 else "#f38ba8")
-    skill_color = "#a6e3a1" if val_skill > 0.0   else "#f38ba8"
-    rmse_color  = "#cdd6f4"
+    ioa_color   = "#1E7546" if val_ioa   >= 0.3  else ("#B7791F" if val_ioa   >= 0.2 else "#BA362E")
+    skill_color = "#1E7546" if val_skill > 0.0   else "#BA362E"
+    rmse_color  = "#1A2230"
 
     text = (
         f"<b>RMSE</b> <span style='color:{rmse_color}'>{val_rmse:.1f}</span>  "
@@ -298,11 +298,11 @@ def _add_metric_annotation(fig: go.Figure, val_rmse: float, val_ioa: float, val_
         x=0.01, y=0.97,
         showarrow=False,
         align="left",
-        bgcolor="rgba(30,30,46,0.85)",
-        bordercolor="#45475a",
+        bgcolor="rgba(255,255,255,0.92)",
+        bordercolor="#CCD1DB",
         borderwidth=1,
         borderpad=8,
-        font={"size": 12, "color": "#cdd6f4"},
+        font={"size": 12, "color": "#1A2230"},
     )
 
 
@@ -339,7 +339,7 @@ def build_live_forecast_chart(
         fig.add_trace(go.Scatter(
             x=ts, y=aqi, mode="lines",
             name="Recent observed",
-            line=dict(color="#89b4fa", width=1.5),
+            line=dict(color="#2F5BC2", width=1.5),
             hovertemplate="%{y:.0f}<extra>Observed</extra>",
         ))
 
@@ -348,7 +348,7 @@ def build_live_forecast_chart(
         x=[now], y=[current_aqi], mode="markers",
         name="Now",
         marker=dict(size=12, color="#ffffff", symbol="circle",
-                    line=dict(color="#89b4fa", width=2.5)),
+                    line=dict(color="#2F5BC2", width=2.5)),
         hovertemplate=f"Current: {current_aqi:.0f} AQI<extra>Now</extra>",
     ))
 
@@ -360,7 +360,7 @@ def build_live_forecast_chart(
     fig.add_trace(go.Scatter(
         x=[times[0]], y=[(lower_24h + upper_24h) / 2],
         mode="none", fill="tonexty",
-        fillcolor="rgba(250,179,135,0.25)",
+        fillcolor="rgba(217,130,43,0.18)",
         name="90% Conformal Interval (24 h)",
     ))
 
@@ -368,18 +368,18 @@ def build_live_forecast_chart(
     fig.add_trace(go.Scatter(
         x=times, y=preds, mode="lines+markers",
         name="Forecast (24 h / 48 h / 72 h)",
-        line=dict(color="#fab387", width=2.5, dash="dash"),
-        marker=dict(size=9, color="#fab387",
-                    line=dict(color="#1e1e2e", width=1.5)),
+        line=dict(color="#D9822B", width=2.5, dash="dash"),
+        marker=dict(size=9, color="#D9822B",
+                    line=dict(color="#FFFFFF", width=1.5)),
         hovertemplate="%{y:.0f} AQI<extra>Forecast</extra>",
     ))
 
     # "Now" vertical separator
     fig.add_vline(x=now.timestamp() * 1000, line_dash="dot",
-                  line_color="#6c7086",
+                  line_color="#808693",
                   annotation_text="Now → forecast",
                   annotation_position="top right",
-                  annotation_font_color="#6c7086",
+                  annotation_font_color="#808693",
                   annotation_font_size=10)
 
     fig.update_layout(**_base_layout(

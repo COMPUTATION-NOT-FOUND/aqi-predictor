@@ -93,25 +93,25 @@ def build_ablation_charts() -> go.Figure:
         baseline_rmse, feat_groups, feat_deltas = _load_feature_ablation_from_mlflow()
 
     if feat_groups:
-        colors = ["#f38ba8" if d > 2 else "#fab387" if d > 0 else "#a6e3a1" for d in feat_deltas]
+        colors = ["#BA362E" if d > 2 else "#D9822B" if d > 0 else "#1E7546" for d in feat_deltas]
         fig.add_trace(go.Bar(
             x=feat_groups, y=feat_deltas,
             marker_color=colors,
             name="RMSE increase when group dropped",
             hovertemplate="%{x}: %{y:+.2f} RMSE<extra></extra>",
         ), row=1, col=1)
-        fig.add_hline(y=0, line_color="white", line_dash="dash", row=1, col=1)
+        fig.add_hline(y=0, line_color="#808693", line_dash="dash", row=1, col=1)
     else:
         fig.add_trace(go.Bar(
             x=["No data yet"], y=[0],
-            marker_color=["#313244"],
+            marker_color=["#E2E6EE"],
             showlegend=False,
         ), row=1, col=1)
         fig.add_annotation(
             text="Run training pipeline to see ablation data",
             xref="paper", yref="paper",
             x=0.22, y=0.5,
-            font=dict(color="#a6adc8", size=13),
+            font=dict(color="#565E6C", size=13),
             showarrow=False,
         )
 
@@ -122,7 +122,7 @@ def build_ablation_charts() -> go.Figure:
 
     if back_strategies:
         min_rmse = min(back_rmses)
-        colors_b = ["#f5c842" if r == min_rmse else "#4a90d9" for r in back_rmses]
+        colors_b = ["#925B0C" if r == min_rmse else "#2F5BC2" for r in back_rmses]
         fig.add_trace(go.Bar(
             x=back_strategies, y=back_rmses,
             marker_color=colors_b,
@@ -132,30 +132,30 @@ def build_ablation_charts() -> go.Figure:
     else:
         fig.add_trace(go.Bar(
             x=["No data yet"], y=[0],
-            marker_color=["#313244"],
+            marker_color=["#E2E6EE"],
             showlegend=False,
         ), row=1, col=2)
         fig.add_annotation(
             text="Backfill ablation not run yet — only feature pipeline<br>data exists. Right panel is intentionally empty.",
             xref="paper", yref="paper",
             x=0.78, y=0.5,
-            font=dict(color="#a6adc8", size=12),
+            font=dict(color="#565E6C", size=12),
             align="center",
             showarrow=False,
         )
 
     fig.update_layout(
         title="Self-Maintained Ablation Study (auto-updates nightly)",
-        plot_bgcolor="#1e1e2e",
-        paper_bgcolor="#1e1e2e",
-        font=dict(color="#cdd6f4"),
+        plot_bgcolor="#FFFFFF",
+        paper_bgcolor="#FFFFFF",
+        font=dict(color="#1A2230"),
         showlegend=False,
         margin=dict(l=20, r=20, t=60, b=60),
         height=420,
     )
     fig.update_yaxes(title_text="RMSE Δ vs Baseline", row=1, col=1,
-                     gridcolor="#313244", zerolinecolor="#45475a")
+                     gridcolor="#E2E6EE", zerolinecolor="#CCD1DB")
     fig.update_yaxes(title_text="RMSE", row=1, col=2,
-                     gridcolor="#313244")
+                     gridcolor="#E2E6EE")
     fig.update_xaxes(tickangle=-30)
     return fig

@@ -13,7 +13,6 @@ import zipfile
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 import sys, os
@@ -57,11 +56,12 @@ def load_latest_prediction(city: str = DEFAULT_CITY) -> dict:
     try:
         doc = get_db()["predictions"].find_one({"city": city}, sort=[("predicted_at", -1)])
     except Exception as e:
-        base["error"] = f"Could not reach the database: {e}"
+        print(f"[inference] load_latest_prediction failed: {e}")
+        base["error"] = "The forecast database cannot be reached. Try Refresh data in a few minutes."
         return base
 
     if not doc:
-        base["error"] = "No forecast yet — the prediction pipeline has not run."
+        base["error"] = "No forecast has been made yet. The hourly update has not run."
         return base
 
     by_h = {f["horizon"]: f for f in doc.get("forecasts", [])}
@@ -96,7 +96,8 @@ def load_forecast_trackrecord(city: str = DEFAULT_CITY, days: int = 14) -> dict:
     target time.
 
     Returns {"observed": DataFrame[timestamp, aqi], "pairs": DataFrame[target_ts,
-    horizon, predicted, observed]}. The pairs power the predicted-vs-observed
+    horizon, predicted, observed, persistence]}, where persistence is the AQI
+    observed when the forecast was made. The pairs power the predicted-vs-observed
     comparison and its honest RMSE/IoA/Skill (computed on realized outcomes).
     """
     empty = {"observed": pd.DataFrame(), "pairs": pd.DataFrame()}
@@ -142,7 +143,7 @@ def load_forecast_trackrecord(city: str = DEFAULT_CITY, days: int = 14) -> dict:
             if val is None:
                 continue
             rows.append({"target_ts": made_at + pd.Timedelta(hours=h),
-                         "horizon": h, "predicted": float(val)})
+                         "made_at": made_at, "horizon": h, "predicted": float(val)})
     if not rows:
         return {"observed": obs_df, "pairs": pd.DataFrame()}
 
@@ -152,7 +153,12 @@ def load_forecast_trackrecord(city: str = DEFAULT_CITY, days: int = 14) -> dict:
     pairs = pd.merge_asof(
         pred_df, obs_df.rename(columns={"timestamp": "target_ts", "aqi": "observed"}),
         on="target_ts", direction="nearest", tolerance=pd.Timedelta(minutes=90),
-    ).dropna(subset=["observed"]).reset_index(drop=True)
+    ).dropna(subset=["observed"])
+    pairs = pd.merge_asof(
+        pairs.sort_values("made_at"),
+        obs_df.rename(columns={"timestamp": "made_at", "aqi": "persistence"}),
+        on="made_at", direction="nearest", tolerance=pd.Timedelta(minutes=90),
+    ).sort_values("target_ts").reset_index(drop=True)
 
     return {"observed": obs_df, "pairs": pairs}
 
@@ -247,4 +253,4 @@ def load_all_models_metadata() -> list[dict]:
         return results or [{"name": "No models registered yet", "version": "-"}]
     except Exception as e:
         print(f"[inference] load_all_models_metadata failed: {e}")
-        return [{"name": f"MongoDB unavailable: {e}", "version": "-"}]
+        return [{"name": "Database unavailable", "version": "-"}]

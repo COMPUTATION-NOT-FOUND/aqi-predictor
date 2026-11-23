@@ -40,7 +40,7 @@ p, li { line-height: 1.45; }
   border-radius: 50%; background: currentColor; }
 .aq-head h1 { font-size: 28px; line-height: 1.2; font-weight: 700; margin: 0 0 .5rem;
   padding: 0; letter-spacing: -0.01em; color: var(--ink); }
-.aq-summary { font-size: 16px; color: var(--muted); max-width: 72ch; margin: 0; }
+.aq-summary { font-size: 16px; color: var(--muted); max-width: 80ch; margin: 0; text-wrap: pretty; }
 .aq-summary strong { color: var(--ink); font-weight: 600; }
 
 /* Forecast cards */
@@ -145,12 +145,21 @@ def _scale_pos(aqi: float) -> float:
     return (i + frac) / len(AQI_ZONES) * 100
 
 
-def header(city: str, current: float, a24: float, a48: float, a72: float,
-           age_minutes: float | None, stale: bool) -> None:
+def header(city: str, pred: dict) -> None:
     """Page header: freshness, question, one-sentence answer."""
-    if age_minutes is None:
-        chip = '<span class="aq-chip stale">No forecast yet</span>'
-    elif stale:
+    age_minutes = pred.get("age_minutes")
+    now = pred["current_aqi"]
+    summary = (
+        f'Air is <strong>{escape(aqi_label(now))}</strong> now (AQI <strong>{now:.0f}</strong>). '
+        f'Forecast: <strong>{pred["aqi_24h"]:.0f}</strong> tomorrow, '
+        f'<strong>{pred["aqi_48h"]:.0f}</strong> in 2 days and '
+        f'<strong>{pred["aqi_72h"]:.0f}</strong> in 3 days.'
+    )
+    if pred.get("error"):
+        summary = "The forecast is not available right now."
+    if pred.get("error") or age_minutes is None:
+        chip = '<span class="aq-chip stale">Forecast unavailable</span>'
+    elif pred.get("stale"):
         chip = f'<span class="aq-chip stale">Delayed · {age_minutes / 60:.1f} h old</span>'
     else:
         chip = f'<span class="aq-chip ok">Live · updated {age_minutes:.0f} min ago</span>'
@@ -159,9 +168,7 @@ def header(city: str, current: float, a24: float, a48: float, a72: float,
 <div class="aq-head">
   <div class="aq-eyebrow">{chip}<span>US EPA AQI · forecasts every hour, models retrained daily</span></div>
   <h1>{escape(city.title())} air quality, next 3 days</h1>
-  <p class="aq-summary">Air is <strong>{escape(aqi_label(current))}</strong> now
-  (AQI <strong>{current:.0f}</strong>). Forecast: <strong>{a24:.0f}</strong> tomorrow,
-  <strong>{a48:.0f}</strong> in 2 days and <strong>{a72:.0f}</strong> in 3 days.</p>
+  <p class="aq-summary">{summary}</p>
 </div>
 """,
         unsafe_allow_html=True,

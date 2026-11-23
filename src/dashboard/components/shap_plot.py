@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 def build_shap_bar(shap_data: dict, top_n: int = 10) -> go.Figure:
     if not shap_data or "shap_values" not in shap_data:
         return go.Figure().update_layout(
-            title="SHAP values not available (run training pipeline first)",
+            title="Not available until the next training run",
             paper_bgcolor="#FFFFFF", font=dict(color="#1A2230"),
         )
 
@@ -25,25 +25,18 @@ def build_shap_bar(shap_data: dict, top_n: int = 10) -> go.Figure:
     vals = mean_shap[idx]
     feat = [names[i] for i in idx]
 
-    colors = [
-        "#BA362E" if v > np.percentile(vals, 70) else
-        "#D9822B" if v > np.percentile(vals, 40) else
-        "#1E7546"
-        for v in vals
-    ]
-
     fig = go.Figure(go.Bar(
         x=vals, y=feat, orientation="h",
-        marker_color=colors,
+        marker_color="#2F5BC2",
         hovertemplate="%{y}: %{x:.4f}<extra></extra>",
     ))
     fig.update_layout(
-        title=f"SHAP Feature Importance (Top {top_n})",
-        xaxis_title="Mean |SHAP value|",
+        xaxis_title="Average effect on the prediction",
         plot_bgcolor="#FFFFFF",
         paper_bgcolor="#FFFFFF",
         font=dict(color="#1A2230"),
-        margin=dict(l=20, r=20, t=50, b=40),
-        yaxis=dict(autorange="reversed"),
+        margin=dict(l=20, r=20, t=20, b=40),
+        height=max(280, 28 * len(vals) + 60),
+        xaxis=dict(gridcolor="#E2E6EE"),
     )
     return fig

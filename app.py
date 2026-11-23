@@ -4,7 +4,7 @@ Pearls AQI Predictor — Streamlit dashboard (Streamlit Community Cloud entry po
 Reads everything from MongoDB; never runs model inference live. The 3-day forecast is
 precomputed hourly by src/feature_pipeline/predict.py and read here (cached).
 
-Tabs: Live Forecast · Leaderboard · Ablation Study · Feature Importance.
+Tabs: Forecast · Models · What helps accuracy · What drives the forecast.
 
 Local run:  streamlit run app.py
 Deploy:     Streamlit Community Cloud — main file app.py, secrets set in the UI.
@@ -17,7 +17,7 @@ import streamlit as st
 
 sys.path.insert(0, os.path.dirname(__file__))
 
-from src.config import DEFAULT_CITY, AQI_ZONES
+from src.config import DEFAULT_CITY
 from src.dashboard.inference import (
     load_latest_prediction,
     get_recent_features,
@@ -28,10 +28,11 @@ from src.dashboard.inference import (
 )
 from src.dashboard.components.alerts import alert_for
 from src.dashboard.components.forecast_chart import (
-    build_ground_truth_chart,
-    build_trackrecord_chart,
+    accuracy,
     build_hindcast_chart,
-    build_live_forecast_chart,
+    build_outlook_chart,
+    build_trackrecord_chart,
+    hindcast_frame,
 )
 from src.dashboard.components.leaderboard import (
     leaderboard_dataframe, build_radar_chart, METRIC_GLOSSARY,
@@ -119,78 +120,107 @@ with st.sidebar:
     style.zone_legend()
 
 city = DEFAULT_CITY
-_pred = c_prediction(city)
-style.header(city, _pred.get("current_aqi") or 0, _pred.get("aqi_24h") or 0, _pred.get("aqi_48h") or 0,
-             _pred.get("aqi_72h") or 0,
-             None if _pred.get("error") else _pred.get("age_minutes"), bool(_pred.get("stale")))
+pred = c_prediction(city)
+# Zones are defined on whole numbers, so round once and show the same value everywhere.
+for _k in ("current_aqi", "aqi_24h", "aqi_48h", "aqi_72h", "lower_24h", "upper_24h"):
+    pred[_k] = float(round(pred.get(_k) or 0))
+style.header(city, pred)
 
 tab_forecast, tab_board, tab_ablation, tab_shap = st.tabs([
-    ":material/insights: Live Forecast",
-    ":material/leaderboard: Leaderboard",
-    ":material/science: Ablation Study",
-    ":material/query_stats: Feature Importance",
+    ":material/insights: Forecast",
+    ":material/leaderboard: Models",
+    ":material/science: What helps accuracy",
+    ":material/query_stats: What drives the forecast",
 ])
 
 
-# ─── Tab 1 — Live Forecast ─────────────────────────────────────────────────────
+# ─── Tab 1 — Forecast ──────────────────────────────────────────────────────────
+
+def _accuracy_row(score: dict | None, naive_label: str) -> None:
+    """Model error beside the naive forecast's error, in AQI points."""
+    if not score:
+        st.caption("Not enough scored forecasts yet.")
+        return
+    c = st.columns(4)
+    c[0].metric("Average miss", f"{score['mae']:.0f} AQI")
+    c[1].metric(naive_label, f"{score['naive_mae']:.0f} AQI")
+    skill = score["skill"]
+    c[2].metric("Skill vs naive", "—" if skill is None else f"{skill:+.0%}",
+                help="How much smaller the model's error (RMSE) is than simply assuming "
+                     "the AQI will not change. Above 0% beats that naive forecast.")
+    c[3].metric("Forecasts scored", f"{score['n']:,}")
+
+
+@st.fragment
+def _track_record(track: dict) -> None:
+    pairs = track["pairs"]
+    if pairs.empty:
+        st.info("No scored forecasts yet. Each forecast is scored once its target time arrives.",
+                icon=":material/hourglass_empty:")
+        return
+    available = [h for h in (24, 48, 72) if (pairs["horizon"] == h).any()]
+    horizon = st.segmented_control("Forecast made", available, default=available[0],
+                                   format_func=lambda h: f"{h} h ahead", required=True)
+    sub = pairs[pairs["horizon"] == horizon]
+    _accuracy_row(accuracy(sub["observed"], sub["predicted"], sub["persistence"]),
+                  "Assuming no change")
+    st.plotly_chart(build_trackrecord_chart(track, horizon), **_PLOTLY)
+
 
 with tab_forecast:
-    pred = c_prediction(city)
-    history = c_history(city)
-    track = c_trackrecord(city)
-
-    current = pred.get("current_aqi", 0)
-    a24, a48, a72 = pred.get("aqi_24h", 0), pred.get("aqi_48h", 0), pred.get("aqi_72h", 0)
-    lo24, hi24 = pred.get("lower_24h", 0), pred.get("upper_24h", 0)
-
     if pred.get("error"):
         st.warning(pred["error"], icon=":material/hourglass_empty:")
-    elif pred.get("stale"):
-        age_h = (pred.get("age_minutes") or 0) / 60.0
-        st.info(f"Latest forecast is {age_h:.1f}h old — the hourly pipeline may be delayed.",
-                icon=":material/schedule:")
+    else:
+        if pred.get("stale"):
+            age_h = (pred.get("age_minutes") or 0) / 60.0
+            st.info(f"The latest forecast is {age_h:.1f} h old. The hourly update may be delayed.",
+                    icon=":material/schedule:")
 
-    alert = alert_for(max(current, a24, a48, a72))
-    if alert:
-        st.error(f"**HAZARDOUS AIR QUALITY — {alert['label']} (AQI {alert['aqi']:.0f})**  \n{alert['message']}",
-                 icon=":material/warning:")
+        horizons = [("now", pred["current_aqi"]), ("tomorrow", pred["aqi_24h"]),
+                    ("in 2 days", pred["aqi_48h"]), ("in 3 days", pred["aqi_72h"])]
+        when, worst = max(horizons, key=lambda t: t[1])
+        alert = alert_for(worst)
+        if alert:
+            st.error(f"**{alert['label']} air {when} (AQI {alert['aqi']:.0f}).** {alert['message']}",
+                     icon=":material/warning:")
 
-    style.forecast_cards([
-        ("Now", current, "Latest observation"),
-        ("Tomorrow (24 h)", a24, f"90% range {lo24:.0f}–{hi24:.0f}"),
-        ("In 2 days (48 h)", a48, "Point forecast"),
-        ("In 3 days (72 h)", a72, "Point forecast"),
-    ])
+        lo24, hi24 = pred["lower_24h"], pred["upper_24h"]
+        style.forecast_cards([
+            ("Now", pred["current_aqi"], "Latest observation"),
+            ("Tomorrow (24 h)", pred["aqi_24h"],
+             f"90% range {lo24:.0f}–{hi24:.0f}" if hi24 > lo24 else "Point forecast"),
+            ("In 2 days (48 h)", pred["aqi_48h"], "Point forecast"),
+            ("In 3 days (72 h)", pred["aqi_72h"], "Point forecast"),
+        ])
 
-    with st.expander("How to read these charts", icon=":material/info:"):
-        st.markdown(
-            "- **Observed AQI** — PM2.5-derived ground truth (24h-mean, EPA scale).\n"
-            "- **Forecast Track Record** — past forecasts the system actually made, scored "
-            "against the AQI observed at each target time (honest, leakage-free).\n"
-            "- **Live Forecast** — the next 72h, with a 90% conformal band on the 24h horizon."
-        )
+        st.subheader("Recent days and the next 72 hours")
+        st.plotly_chart(build_outlook_chart(pred, c_history(city)), **_PLOTLY)
+        if pred.get("predicted_at") is not None:
+            st.caption(f"Times are UTC. Forecast made {pred['predicted_at']:%d %b %Y, %H:%M} "
+                       f"by {pred.get('model_version') or 'the champion model'}. The bar at 24 h "
+                       "is the range expected to hold the real value 9 times out of 10.")
 
-    st.plotly_chart(build_ground_truth_chart(history), **_PLOTLY)
+    st.subheader("How close have past forecasts been?")
+    _track_record(c_trackrecord(city))
 
-    st.plotly_chart(build_trackrecord_chart(track), **_PLOTLY)
-
-    st.plotly_chart(build_hindcast_chart(history, c_oof(city)), **_PLOTLY)
-
-    st.plotly_chart(
-        build_live_forecast_chart(current, a24, a48, a72, lo24, hi24, history), **_PLOTLY
-    )
-
-    if pred.get("predicted_at") is not None:
-        st.caption(f"Model: {pred.get('model_version', '—')} · "
-                   f"forecast computed at {pred['predicted_at']:%Y-%m-%d %H:%M UTC}")
+    hind = hindcast_frame(c_oof(city))
+    if not hind.empty:
+        with st.expander("Longer test on held-out history", icon=":material/history:"):
+            st.caption("24-hour predictions for dates kept out of training. This covers a longer "
+                       "period than the live record above and only the easiest horizon, so it "
+                       "can look better than the Models tab.")
+            _accuracy_row(accuracy(hind["observed"], hind["predicted"], hind["persistence"]),
+                          "Assuming no change")
+            st.plotly_chart(build_hindcast_chart(hind), **_PLOTLY)
 
 
 # ─── Tab 2 — Leaderboard ────────────────────────────────────────────────────────
 
 with tab_board:
-    st.header("Model Registry Leaderboard")
-    st.caption("Champion selected via TOPSIS (OOF RMSE, IoA, Skill, MAE). "
-               "Hard gates: Skill > 0, IoA ≥ 0.15, not overfit.")
+    st.subheader("Which model makes the forecast")
+    st.caption("Every model is retrained daily. The champion must beat the naive 'no change' "
+               "forecast, follow real rises and falls (IoA ≥ 0.15) and not overfit; TOPSIS then "
+               "ranks the models that pass. Lower RMSE is better; higher is better for the rest.")
 
     metadata = c_metadata()
     df, champion = leaderboard_dataframe(metadata)
@@ -204,35 +234,40 @@ with tab_board:
         m[3].metric("IoA", _fmt(champion.get("ioa")))
         m[4].metric("Skill", _fmt(champion.get("skill_score")))
 
-    with st.expander("Metric definitions & standards", icon=":material/menu_book:"):
+    if not df.empty:
+        st.dataframe(df.style.apply(_style_rows, axis=1).format(
+                         {c: "{:.1f}" if "RMSE" in c else "{:.3f}" for c in
+                          df.select_dtypes("number").columns if df[c].dtype != bool}, na_rep="—"),
+                     width="stretch", hide_index=True)
+    else:
+        st.info("No models yet. They appear after the first training run.")
+
+    with st.expander("Metric definitions", icon=":material/menu_book:"):
         st.dataframe(pd.DataFrame(METRIC_GLOSSARY), width="stretch", hide_index=True)
 
     radar = build_radar_chart(metadata)
     if radar is not None:
-        st.plotly_chart(radar, **_PLOTLY)
-
-    if not df.empty:
-        st.dataframe(df.style.apply(_style_rows, axis=1), width="stretch", hide_index=True)
-    else:
-        st.info("No models registered yet — run the training pipeline.")
+        with st.expander("Compare the top models", icon=":material/hub:"):
+            st.caption("Each axis runs from the worst model (centre) to the best (edge).")
+            st.plotly_chart(radar, **_PLOTLY)
 
 
 # ─── Tab 3 — Ablation Study ─────────────────────────────────────────────────────
 
 with tab_ablation:
-    st.header("Self-Maintained Ablation Study")
-    st.caption("Auto-updates nightly after the training pipeline runs. Left: RMSE increase "
-               "when each feature group is removed (taller = more important). "
-               "Right: backfill imputation strategy comparison.")
+    st.subheader("Which inputs help accuracy")
+    st.caption("Updated by the daily training run. Left: how much the error (RMSE) changes when a "
+               "group of inputs is removed. To the right of zero the group helps; to the left it "
+               "hurts. Right: the error with each way of filling gaps in the data.")
     st.plotly_chart(c_ablation_fig(), **_PLOTLY)
 
 
 # ─── Tab 4 — Feature Importance (SHAP) ──────────────────────────────────────────
 
 with tab_shap:
-    st.header("SHAP Feature Importance")
-    st.caption("Mean |SHAP| contribution of each feature on the best tree-based model. "
-               "Longer bar = more influence on the prediction.")
+    st.subheader("What drives the forecast")
+    st.caption("Average size of each input's effect on the prediction (mean absolute SHAP value) "
+               "for the best tree-based model. A longer bar means more influence.")
     st.plotly_chart(build_shap_bar(c_shap(), top_n=15), **_PLOTLY)
 
 

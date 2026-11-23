@@ -124,9 +124,9 @@ def build_radar_chart(models_metadata: list[dict]) -> go.Figure | None:
     for i, (_, row) in enumerate(top5.iterrows()):
         vals = [float(row[c]) for c in axes_norm]
         vals += [vals[0]]
-        label = ("★ " if row.get("is_champion") else "") + f"{row['name']} v{row['version']}"
+        label = ("★ " if row.get("is_champion") else "") + str(row["name"])
         fig.add_trace(go.Scatterpolar(
-            r=vals, theta=axes_labels + [axes_labels[0]], fill="toself", name=label,
+            r=vals, theta=axes_labels + [axes_labels[0]], name=label,
             line=dict(color=colors[i % len(colors)], width=2), opacity=0.85,
         ))
 
@@ -138,9 +138,6 @@ def build_radar_chart(models_metadata: list[dict]) -> go.Figure | None:
                                     tickfont={"size": 10, "color": "#565E6C"})),
         paper_bgcolor=_DARK_BG, plot_bgcolor=_DARK_BG, font={"color": "#1A2230"},
         legend={"bgcolor": "rgba(0,0,0,0)", "font": {"size": 10, "color": "#1A2230"}},
-        title=dict(text="<b>Multi-Metric Comparison — Top 5</b>"
-                        "<br><sup style='color:#808693'>Axes normalised to [0,1] · larger = better</sup>",
-                   font={"size": 13, "color": "#1A2230"}),
-        margin=dict(l=60, r=60, t=70, b=40), height=420,
+        margin=dict(l=60, r=60, t=40, b=40), height=420,
     )
     return fig
